@@ -4,7 +4,7 @@
 
 Modified OpenCR firmware that integrates a 1-axis Dynamixel gripper (XC430, ID 11) into the stock TurtleBot3 ROS 2 stack, driven through the **existing `/cmd_vel` pipeline**.
 
-> Built for the **2025 Gyeongnam Global Innovation Festa** autonomous robot competition (Battle Rumble & Mission Robot) — **Grand Prize (Governor's Award)**.
+> Built for the **2025 Gyeongnam Global Innovation Festa** autonomous robot competition (Battle Rumble & Mission Robot) — **Top Award in both categories**.
 
 > **Companion change required:** the stock `turtlebot3_node` does not forward `linear.y` to the control table. One line in `cmd_vel_callback` enables it (see [How the Command Reaches the Motor](#how-the-command-reaches-the-motor)).
 
@@ -30,7 +30,7 @@ modified turtlebot3_node
               │
               ▼  USB / Protocol 2.0
 OpenCR (this firmware)
-  Addr 152: linear.x
+  Addr 150: linear.x
     → wheel motors (ID 1, 2)
   Addr 154: linear.y
     → ◆ non-zero filter
@@ -51,9 +51,9 @@ TurtleBot3's control path is closed around its two wheel motors: OpenCR firmware
 |---|---|
 | Separate MCU (e.g., Arduino) for the gripper | extra board, extra power distribution, second comms path |
 | Custom ROS 2 message/service | new interface definitions, build dependencies, changes in every consuming node |
-| **Repurpose an unused field in the existing pipeline** | one control-table entry + one line in the ROS 2 node |
+| **Repurpose an unused field in the existing pipeline** | one write handler in firmware + one line in the ROS 2 node |
 
-On a differential-drive robot, `linear.y` (lateral velocity) is physically meaningless — the field travels through the whole Nav2/teleop pipeline permanently empty. Registering it as a control-table item (**Addr 154**) and mapping it to the gripper gives a command channel with **zero new hardware and zero new interfaces**: the gripper is commanded with a plain `Twist` publish.
+On a differential-drive robot, `linear.y` (lateral velocity) is physically meaningless — the field travels through the whole Nav2/teleop pipeline permanently empty. The stock firmware already registers it in the control table (**Addr 154**) but never acts on it; adding a write handler that maps it to the gripper gives a command channel with **zero new hardware and zero new interfaces**: the gripper is commanded with a plain `Twist` publish.
 
 **Trade-off, accepted knowingly:** field repurposing sacrifices interface self-documentation — `linear.y = -0.3` doesn't announce that it closes a gripper. In production, a dedicated message/service is the right call; under competition constraints, minimal-change integration won.
 
@@ -101,14 +101,14 @@ Boot initialization (ID 11):
 | Addr 64 (Torque Enable) | 1 | enable output |
 | Addr 116 (Goal Position) | 2048 | centered initial pose |
 
-### 4. Hardware Integrity Constants — Do Not Touch
+### 4. Drive Constants — Tuned for the Tracked Chassis
 
-Kinematic constants must remain stock on standard TurtleBot3 hardware:
+The chassis was widened and converted to tracks, so the stock Burger geometry no longer matched:
 
-- `wheel_radius = 0.033`
-- `wheel_separation = 0.160`
+- `wheel_radius = 0.033` (stock, unchanged)
+- `wheel_separation = 0.185` (stock 0.160), `turning_radius = 0.0925` (= separation / 2)
 
-These feed odometry directly; changing them corrupts SLAM/Nav2 accuracy. This is the other half of the `linear.y` decision: the gripper rides in an unused field precisely so that **the drive kinematics stay untouched.**
+`wheel_separation` was set where straight runs and turns both matched, not to a single measured width. A residual turn error remained (tuned at 90°, large turns under-rotate; tuned for large turns, small turns over-rotate), so the EKF takes straight motion from wheel odometry and rotation from IMU angular velocity. The gripper itself needed no kinematic change: it rides in an unused field of the existing pipeline.
 
 ---
 
@@ -122,7 +122,7 @@ These feed odometry directly; changing them corrupts SLAM/Nav2 accuracy. This is
 | Scaling chain | ×100 (ROS 2 node) → ×0.01 (firmware) → rad | see table above |
 | rad → tick | `× 651.89 + 2048` | 4096 ticks / 2π, centered |
 | Soft limits | 100 – 4000 ticks | firmware-side clamp |
-| Gripper motor | XC430, ID **11**, Mode **3** (Position Control) | `JOINT_ID_ADD`, `motor_driver.cpp` |
+| Gripper motor | XC430, ID **11**, Mode **3** (Position Control) | `TurtleBot3Core::begin()`, `turtlebot3.cpp` |
 
 ---
 

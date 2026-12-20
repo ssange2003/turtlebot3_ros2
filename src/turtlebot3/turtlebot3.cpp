@@ -720,9 +720,6 @@ void update_analog_sensors(uint32_t interval_ms)
   //충돌 감지 소리 조정
   if(millis() - pre_time >= interval_ms){
     pre_time = millis();
-    if (millis() - pre_time >= interval_ms) {
-        pre_time = millis();
-
     //기존 코드: control_items.illumination = (uint16_t)sensors.getIlluminationData();
     control_items.ir_sensor = (uint32_t)sensors.getIRsensorData();
     control_items.sornar = (float)sensors.getSonarData();

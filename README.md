@@ -4,7 +4,7 @@
 
 Modified OpenCR firmware that integrates a 1-axis Dynamixel gripper (XC430, ID 11) into the stock TurtleBot3 ROS 2 stack, driven through the **existing `/cmd_vel` pipeline**.
 
-> Built for the **2025 Gyeongnam Global Innovation Festa** autonomous robot competition (Battle Rumble & Mission Robot) — **Top Award in both categories**.
+> Built for the **2025 Gyeongnam Global Innovation Festa** autonomous robot competition (Battle Rumble & Mission Robot) — **First Prize in both categories (Gyeongsangnam-do Governor's Award)**.
 
 > **Companion change required:** the stock `turtlebot3_node` does not forward `linear.y` to the control table. One line in `cmd_vel_callback` enables it (see [How the Command Reaches the Motor](#how-the-command-reaches-the-motor)).
 
